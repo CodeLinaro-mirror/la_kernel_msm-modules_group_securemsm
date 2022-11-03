@@ -53,6 +53,9 @@
 #else
 #include "misc/qseecom_kernel.h"
 #endif
+#if IS_ENABLED(CONFIG_COMPAT)
+#include "compat_qseecom.h"
+#endif
 
 #define QSEECOM_DEV			"qseecom"
 #define QSEOS_VERSION_14		0x14
@@ -1511,11 +1514,7 @@ static int qseecom_register_listener(struct qseecom_dev_handle *data,
 	struct qseecom_registered_listener_list *new_entry;
 	struct qseecom_registered_listener_list *ptr_svc;
 
-	ret = copy_from_user(&rcvd_lstnr, argp, sizeof(rcvd_lstnr));
-	if (ret) {
-		pr_err("copy_from_user failed\n");
-		return ret;
-	}
+	memcpy(&rcvd_lstnr, argp, sizeof(rcvd_lstnr));
 	if (!access_ok((void __user *)rcvd_lstnr.virt_sb_base,
 			rcvd_lstnr.sb_size))
 		return -EFAULT;
@@ -1926,11 +1925,7 @@ static int qseecom_scale_bus_bandwidth(struct qseecom_dev_handle *data,
 	if (qseecom.no_clock_support)
 		return 0;
 
-	ret = copy_from_user(&req_mode, argp, sizeof(req_mode));
-	if (ret) {
-		pr_err("copy_from_user failed\n");
-		return ret;
-	}
+	memcpy(&req_mode, argp, sizeof(req_mode));
 	if (req_mode > HIGH) {
 		pr_err("Invalid bandwidth mode (%d)\n", req_mode);
 		return -EINVAL;
@@ -2008,8 +2003,7 @@ static int qseecom_set_client_mem_param(struct qseecom_dev_handle *data,
 	size_t len;
 
 	/* Copy the relevant information needed for loading the image */
-	if (copy_from_user(&req, (void __user *)argp, sizeof(req)))
-		return -EFAULT;
+	memcpy(&req, (void __user *)argp, sizeof(req));
 
 	if ((req.ifd_data_fd <= 0) || (req.virt_sb_base == NULL) ||
 					(req.sb_len == 0)) {
@@ -2757,12 +2751,7 @@ static int qseecom_load_app(struct qseecom_dev_handle *data, void __user *argp)
 	bool first_time = false;
 
 	/* Copy the relevant information needed for loading the image */
-	if (copy_from_user(&load_img_req,
-				(void __user *)argp,
-				sizeof(struct qseecom_load_img_req))) {
-		pr_err("copy_from_user failed\n");
-		return -EFAULT;
-	}
+	memcpy(&load_img_req, (void __user *)argp, sizeof(struct qseecom_load_img_req));
 
 	/* Check and load cmnlib */
 	if (qseecom.qsee_version > QSEEE_VERSION_00) {
@@ -2979,18 +2968,8 @@ static int qseecom_load_app(struct qseecom_dev_handle *data, void __user *argp)
 		strlcpy(data->client.app_name, load_img_req.img_name,
 					MAX_APP_NAME_SIZE);
 	load_img_req.app_id = app_id;
-	if (copy_to_user(argp, &load_img_req, sizeof(load_img_req))) {
-		pr_err("copy_to_user failed\n");
-		ret = -EFAULT;
-		if (first_time) {
-			spin_lock_irqsave(
-				&qseecom.registered_app_list_lock, flags);
-			list_del(&entry->list);
-			spin_unlock_irqrestore(
-				&qseecom.registered_app_list_lock, flags);
-			kfree_sensitive(entry);
-		}
-	}
+
+	memcpy(argp, &load_img_req, sizeof(load_img_req));
 
 loadapp_err:
 	if (dmabuf) {
@@ -3446,13 +3425,7 @@ static int qseecom_send_service_cmd(struct qseecom_dev_handle *data,
 
 	/*struct qseecom_command_scm_resp resp;*/
 
-	if (copy_from_user(&req,
-				(void __user *)argp,
-				sizeof(req))) {
-		pr_err("copy_from_user failed\n");
-		return -EFAULT;
-	}
-
+	memcpy(&req, (void __user *)argp, sizeof(req));
 	if (__validate_send_service_cmd_inputs(data, &req))
 		return -EINVAL;
 
@@ -3846,11 +3819,7 @@ static int qseecom_send_cmd(struct qseecom_dev_handle *data, void __user *argp)
 	int ret = 0;
 	struct qseecom_send_cmd_req req;
 
-	ret = copy_from_user(&req, argp, sizeof(req));
-	if (ret) {
-		pr_err("copy_from_user failed\n");
-		return ret;
-	}
+	memcpy(&req, argp, sizeof(req));
 
 	if (__validate_send_cmd_inputs(data, &req))
 		return -EINVAL;
@@ -4343,11 +4312,7 @@ static int __qseecom_send_modfd_cmd(struct qseecom_dev_handle *data,
 	phys_addr_t pa;
 	u8 *va = NULL;
 
-	ret = copy_from_user(&req, argp, sizeof(req));
-	if (ret) {
-		pr_err("copy_from_user failed\n");
-		return ret;
-	}
+	memcpy(&req, argp, sizeof(req));
 
 	send_cmd_req.cmd_req_buf = req.cmd_req_buf;
 	send_cmd_req.cmd_req_len = req.cmd_req_len;
@@ -5506,11 +5471,7 @@ static int __qseecom_send_modfd_resp(struct qseecom_dev_handle *data,
 	struct qseecom_send_modfd_listener_resp resp;
 	struct qseecom_registered_listener_list *this_lstnr = NULL;
 
-	if (copy_from_user(&resp, argp, sizeof(resp))) {
-		pr_err("copy_from_user failed\n");
-		return -EINVAL;
-	}
-
+	memcpy(&resp, argp, sizeof(resp));
 	this_lstnr = __qseecom_find_svc(data->listener.id);
 	if (this_lstnr == NULL)
 		return -EINVAL;
@@ -5548,15 +5509,9 @@ static int qseecom_get_qseos_version(struct qseecom_dev_handle *data,
 {
 	struct qseecom_qseos_version_req req;
 
-	if (copy_from_user(&req, argp, sizeof(req))) {
-		pr_err("copy_from_user failed\n");
-		return -EINVAL;
-	}
+	memcpy(&req, argp, sizeof(req));
 	req.qseos_version = qseecom.qseos_version;
-	if (copy_to_user(argp, &req, sizeof(req))) {
-		pr_err("copy_to_user failed\n");
-		return -EINVAL;
-	}
+	memcpy(argp, &req, sizeof(req));
 	return 0;
 }
 
@@ -5844,12 +5799,7 @@ static int qseecom_load_external_elf(struct qseecom_dev_handle *data,
 	void *va = NULL;
 
 	/* Copy the relevant information needed for loading the image */
-	if (copy_from_user(&load_img_req,
-				(void __user *)argp,
-				sizeof(struct qseecom_load_img_req))) {
-		pr_err("copy_from_user failed\n");
-		return -EFAULT;
-	}
+	memcpy(&load_img_req, (void __user *)argp, sizeof(struct qseecom_load_img_req));
 
 	/* Get the handle of the shared fd */
 	ret = qseecom_vaddr_map(load_img_req.ifd_data_fd, &pa, &va,
@@ -6015,12 +5965,8 @@ static int qseecom_query_app_loaded(struct qseecom_dev_handle *data,
 	bool found_app = false;
 
 	/* Copy the relevant information needed for loading the image */
-	if (copy_from_user(&query_req, (void __user *)argp,
-				sizeof(struct qseecom_qseos_app_load_query))) {
-		pr_err("copy_from_user failed\n");
-		ret = -EFAULT;
-		goto exit_free;
-	}
+	memcpy(&query_req, (void __user *)argp,
+				sizeof(struct qseecom_qseos_app_load_query));
 
 	req.qsee_cmd_id = QSEOS_APP_LOOKUP_COMMAND;
 	query_req.app_name[MAX_APP_NAME_SIZE-1] = '\0';
@@ -6093,11 +6039,7 @@ static int qseecom_query_app_loaded(struct qseecom_dev_handle *data,
 			spin_unlock_irqrestore(
 				&qseecom.registered_app_list_lock, flags);
 		}
-		if (copy_to_user(argp, &query_req, sizeof(query_req))) {
-			pr_err("copy_to_user failed\n");
-			ret = -EFAULT;
-			goto exit_free;
-		}
+		memcpy(argp, &query_req, sizeof(query_req));
 		ret = -EEXIST;	/* app already loaded */
 		goto exit_free;
 	}
@@ -6499,12 +6441,7 @@ static int qseecom_create_key(struct qseecom_dev_handle *data,
 	struct qseecom_key_select_ireq set_key_ireq;
 	uint32_t entries = 0;
 
-	ret = copy_from_user(&create_key_req, argp, sizeof(create_key_req));
-	if (ret) {
-		pr_err("copy_from_user failed\n");
-		return ret;
-	}
-
+	memcpy(&create_key_req, argp, sizeof(create_key_req));
 	if (create_key_req.usage < QSEOS_KM_USAGE_DISK_ENCRYPTION ||
 		create_key_req.usage >= QSEOS_KM_USAGE_MAX) {
 		pr_err("unsupported usage %d\n", create_key_req.usage);
@@ -6644,11 +6581,7 @@ static int qseecom_wipe_key(struct qseecom_dev_handle *data,
 	struct qseecom_key_select_ireq clear_key_ireq;
 	uint32_t entries = 0;
 
-	ret = copy_from_user(&wipe_key_req, argp, sizeof(wipe_key_req));
-	if (ret) {
-		pr_err("copy_from_user failed\n");
-		return ret;
-	}
+	memcpy(&wipe_key_req, argp, sizeof(wipe_key_req));
 
 	if (wipe_key_req.usage < QSEOS_KM_USAGE_DISK_ENCRYPTION ||
 		wipe_key_req.usage >= QSEOS_KM_USAGE_MAX) {
@@ -6753,11 +6686,7 @@ static int qseecom_update_key_user_info(struct qseecom_dev_handle *data,
 	struct qseecom_update_key_userinfo_req update_key_req;
 	struct qseecom_key_userinfo_update_ireq ireq;
 
-	ret = copy_from_user(&update_key_req, argp, sizeof(update_key_req));
-	if (ret) {
-		pr_err("copy_from_user failed\n");
-		return ret;
-	}
+	memcpy(&update_key_req, argp, sizeof(update_key_req));
 
 	if (update_key_req.usage < QSEOS_KM_USAGE_DISK_ENCRYPTION ||
 		update_key_req.usage >= QSEOS_KM_USAGE_MAX) {
@@ -6827,12 +6756,7 @@ static int qseecom_is_es_activated(void __user *argp)
 	}
 
 	req.is_activated = resp.result;
-	ret = copy_to_user(argp, &req, sizeof(req));
-	if (ret) {
-		pr_err("copy_to_user failed\n");
-		return ret;
-	}
-
+	memcpy(argp, &req, sizeof(req));
 	return 0;
 }
 
@@ -6888,11 +6812,7 @@ static int qseecom_mdtp_cipher_dip(void __user *argp)
 			break;
 		}
 
-		ret = copy_from_user(&req, argp, sizeof(req));
-		if (ret) {
-			pr_err("copy_from_user failed, ret= %d\n", ret);
-			break;
-		}
+		memcpy(&req, argp, sizeof(req));
 
 		if (req.in_buf == NULL || req.out_buf == NULL ||
 			req.in_buf_size == 0 || req.in_buf_size > MAX_DIP ||
@@ -6912,13 +6832,7 @@ static int qseecom_mdtp_cipher_dip(void __user *argp)
 			break;
 		}
 
-		ret = copy_from_user(tzbufin, (void __user *)req.in_buf,
-					req.in_buf_size);
-		if (ret) {
-			pr_err("copy_from_user failed, ret=%d\n", ret);
-			break;
-		}
-
+		memcpy(tzbufin, (void __user *)req.in_buf, req.in_buf_size);
 		qtee_shmbridge_flush_shm_buf(&shmin);
 
 		/* Prepare the output buffer in kernel space */
@@ -6956,12 +6870,7 @@ static int qseecom_mdtp_cipher_dip(void __user *argp)
 
 		/* Copy the output buffer from kernel space to userspace */
 		qtee_shmbridge_flush_shm_buf(&shmout);
-		ret = copy_to_user((void __user *)req.out_buf,
-				tzbufout, req.out_buf_size);
-		if (ret) {
-			pr_err("copy_to_user failed, ret=%d\n", ret);
-			break;
-		}
+		memcpy((void __user *)req.out_buf, tzbufout, req.out_buf_size);
 	} while (0);
 
 	__qseecom_free_tzbuf(&shmin);
@@ -7390,12 +7299,7 @@ static int qseecom_qteec_open_session(struct qseecom_dev_handle *data,
 	struct qseecom_qteec_modfd_req req;
 	int ret = 0;
 
-	ret = copy_from_user(&req, argp,
-				sizeof(struct qseecom_qteec_modfd_req));
-	if (ret) {
-		pr_err("copy_from_user failed\n");
-		return ret;
-	}
+	memcpy(&req, argp, sizeof(struct qseecom_qteec_modfd_req));
 	ret = __qseecom_qteec_issue_cmd(data, (struct qseecom_qteec_req *)&req,
 							QSEOS_TEE_OPEN_SESSION);
 
@@ -7408,11 +7312,7 @@ static int qseecom_qteec_close_session(struct qseecom_dev_handle *data,
 	struct qseecom_qteec_req req;
 	int ret = 0;
 
-	ret = copy_from_user(&req, argp, sizeof(struct qseecom_qteec_req));
-	if (ret) {
-		pr_err("copy_from_user failed\n");
-		return ret;
-	}
+	memcpy(&req, argp, sizeof(struct qseecom_qteec_req));
 	ret = __qseecom_qteec_issue_cmd(data, &req, QSEOS_TEE_CLOSE_SESSION);
 	return ret;
 }
@@ -7436,12 +7336,7 @@ static int qseecom_qteec_invoke_modfd_cmd(struct qseecom_dev_handle *data,
 	void *req_ptr = NULL;
 	void *resp_ptr = NULL;
 
-	ret = copy_from_user(&req, argp,
-			sizeof(struct qseecom_qteec_modfd_req));
-	if (ret) {
-		pr_err("copy_from_user failed\n");
-		return ret;
-	}
+	memcpy(&req, argp, sizeof(struct qseecom_qteec_modfd_req));
 	ret = __qseecom_qteec_validate_msg(data,
 					(struct qseecom_qteec_req *)(&req));
 	if (ret)
@@ -7575,12 +7470,7 @@ static int qseecom_qteec_request_cancellation(struct qseecom_dev_handle *data,
 	struct qseecom_qteec_modfd_req req;
 	int ret = 0;
 
-	ret = copy_from_user(&req, argp,
-				sizeof(struct qseecom_qteec_modfd_req));
-	if (ret) {
-		pr_err("copy_from_user failed\n");
-		return ret;
-	}
+	memcpy(&req, argp, sizeof(struct qseecom_qteec_modfd_req));
 	ret = __qseecom_qteec_issue_cmd(data, (struct qseecom_qteec_req *)&req,
 						QSEOS_TEE_REQUEST_CANCELLATION);
 
@@ -8300,11 +8190,7 @@ long qseecom_ioctl(struct file *file,
 	case QSEECOM_IOCTL_SET_ICE_INFO: {
 		struct qseecom_ice_data_t ice_data;
 
-		ret = copy_from_user(&ice_data, argp, sizeof(ice_data));
-		if (ret) {
-			pr_err("copy_from_user failed\n");
-			return -EFAULT;
-		}
+		memcpy(&ice_data, argp, sizeof(ice_data));
 		qcom_ice_set_fde_flag(ice_data.flag);
 		break;
 	}
@@ -8428,6 +8314,9 @@ static int qseecom_release(struct inode *inode, struct file *file)
 static const struct file_operations qseecom_fops = {
 	.owner = THIS_MODULE,
 	.unlocked_ioctl = qseecom_ioctl,
+#ifdef CONFIG_COMPAT
+	.compat_ioctl = compat_qseecom_ioctl,
+#endif
 	.open = qseecom_open,
 	.release = qseecom_release
 };
@@ -8942,12 +8831,7 @@ static int qseecom_get_ce_info(struct qseecom_dev_handle *data,
 	bool found = false;
 	struct qseecom_ce_pipe_entry *pce_entry;
 
-	ret = copy_from_user(pinfo, argp,
-				sizeof(struct qseecom_ce_info_req));
-	if (ret) {
-		pr_err("copy_from_user failed\n");
-		return ret;
-	}
+	memcpy(pinfo, argp, sizeof(struct qseecom_ce_info_req));
 
 	switch (pinfo->usage) {
 	case QSEOS_KM_USAGE_DISK_ENCRYPTION:
@@ -9009,10 +8893,7 @@ static int qseecom_get_ce_info(struct qseecom_dev_handle *data,
 	for (; i < MAX_CE_PIPE_PAIR_PER_UNIT; i++)
 		pinfo->ce_pipe_entry[i].valid = 0;
 
-	if (copy_to_user(argp, pinfo, sizeof(struct qseecom_ce_info_req))) {
-		pr_err("copy_to_user failed\n");
-		ret = -EFAULT;
-	}
+	memcpy(argp, pinfo, sizeof(struct qseecom_ce_info_req));
 	return ret;
 }
 
@@ -9027,10 +8908,7 @@ static int qseecom_free_ce_info(struct qseecom_dev_handle *data,
 	int i;
 	bool found = false;
 
-	ret = copy_from_user(pinfo, argp,
-				sizeof(struct qseecom_ce_info_req));
-	if (ret)
-		return ret;
+	memcpy(pinfo, argp, sizeof(struct qseecom_ce_info_req));
 
 	switch (pinfo->usage) {
 	case QSEOS_KM_USAGE_DISK_ENCRYPTION:
@@ -9085,10 +8963,7 @@ static int qseecom_query_ce_info(struct qseecom_dev_handle *data,
 	bool found = false;
 	struct qseecom_ce_pipe_entry *pce_entry;
 
-	ret = copy_from_user(pinfo, argp,
-				sizeof(struct qseecom_ce_info_req));
-	if (ret)
-		return ret;
+	memcpy(pinfo, argp, sizeof(struct qseecom_ce_info_req));
 
 	switch (pinfo->usage) {
 	case QSEOS_KM_USAGE_DISK_ENCRYPTION:
@@ -9147,10 +9022,7 @@ static int qseecom_query_ce_info(struct qseecom_dev_handle *data,
 	for (; i < MAX_CE_PIPE_PAIR_PER_UNIT; i++)
 		pinfo->ce_pipe_entry[i].valid = 0;
 out:
-	if (copy_to_user(argp, pinfo, sizeof(struct qseecom_ce_info_req))) {
-		pr_err("copy_to_user failed\n");
-		ret = -EFAULT;
-	}
+	memcpy(argp, pinfo, sizeof(struct qseecom_ce_info_req));
 	return ret;
 }
 
