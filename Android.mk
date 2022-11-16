@@ -19,9 +19,9 @@ endif #TARGET_BOARD_AUTO
 ifeq ($(ENABLE_SECUREMSM_DLKM), true)
 
 LOCAL_PATH := $(call my-dir)
-DLKM_DIR := $(TOP)/device/qcom/common/dlkm
+DLKM_DIR := $(TOP)/$(BOARD_COMMON_DIR)/dlkm
 
-SEC_KERNEL_DIR := $(TOP)/vendor/qcom/opensource/securemsm-kernel
+SEC_KERNEL_DIR := $(TOP)/$(BOARD_OPENSOURCE_DIR)/securemsm-kernel
 
 SSG_SRC_FILES := \
 	$(wildcard $(LOCAL_PATH)/*) \
