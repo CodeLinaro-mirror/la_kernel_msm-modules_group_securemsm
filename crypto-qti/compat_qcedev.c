@@ -489,7 +489,7 @@ long compat_qcedev_ioctl(struct file *file,
 		int err;
 
 		data32 = compat_ptr(arg);
-		data = kmalloc(sizeof(*data),GFP_KERNEL);
+		data = kmalloc(sizeof(*data), GFP_KERNEL);
 		if (!data)
 			return -EINVAL;
 
@@ -502,8 +502,6 @@ long compat_qcedev_ioctl(struct file *file,
 		err = compat_xfer_qcedev_map_buf_req(data32, data, false);
 		kfree(data);
 		return ret ? ret : err;
-
-		break;
 	}
 	case COMPAT_QCEDEV_IOCTL_UNMAP_BUF_REQ: {
 		struct compat_qcedev_unmap_buf_req __user *data32;
@@ -524,8 +522,6 @@ long compat_qcedev_ioctl(struct file *file,
 		err = compat_xfer_qcedev_unmap_buf_req(data32, data, false);
 		kfree(data);
 		return ret ? ret : err;
-
-		break;
 	}
 	default:
 		return -ENOIOCTLCMD;
