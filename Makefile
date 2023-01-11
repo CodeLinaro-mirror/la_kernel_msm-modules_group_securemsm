@@ -3,7 +3,8 @@ SSG_MODULE_ROOT=$(KERNEL_SRC)/$(M)
 INC=-I/$(M)/linux/*
 KBUILD_OPTIONS+=SSG_MODULE_ROOT=$(SSG_MODULE_ROOT)
 
-all: modules
+all:
+	$(MAKE) -C $(KERNEL_SRC) M=$(M) $(INC) modules $(KBUILD_OPTIONS)
 
 clean:
 	rm -f *.cmd *.d *.mod *.o *.ko *.mod.c *.mod.o Module.symvers modules.order
