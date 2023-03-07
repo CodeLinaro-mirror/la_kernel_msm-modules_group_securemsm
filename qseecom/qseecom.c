@@ -9756,8 +9756,10 @@ static int qseecom_suspend(struct platform_device *pdev, pm_message_t state)
 			clk_disable_unprepare(qclk->ce_bus_clk);
 	}
 
-	del_timer_sync(&(qseecom.bw_scale_down_timer));
-	qseecom.timer_running = false;
+	if (qseecom.support_bus_scaling) {
+		del_timer_sync(&(qseecom.bw_scale_down_timer));
+		qseecom.timer_running = false;
+	}
 
 	mutex_unlock(&clk_access_lock);
 	mutex_unlock(&qsee_bw_mutex);
@@ -9820,7 +9822,8 @@ static int qseecom_resume(struct platform_device *pdev)
 		}
 	}
 
-	if (qclk->clk_access_cnt || qseecom.cumulative_mode) {
+	if (qseecom.support_bus_scaling &&
+		(qclk->clk_access_cnt || qseecom.cumulative_mode)) {
 		qseecom.bw_scale_down_timer.expires = jiffies +
 			msecs_to_jiffies(QSEECOM_SEND_CMD_CRYPTO_TIMEOUT);
 		mod_timer(&(qseecom.bw_scale_down_timer),
