@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
  * Copyright (c) 2014-2018, 2020, The Linux Foundation. All rights reserved.
- * Copyright (c) 2022 Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) 2022-2023 Qualcomm Innovation Center, Inc. All rights reserved.
  */
 
 #include <linux/debugfs.h>
@@ -594,11 +594,15 @@ long qseecom_ioctl_32bit(struct file *file,
 			return -EFAULT;
 
 		err = get_qseecom_register_listener_req_32bit(data32, data);
-		if (err)
+		if (err) {
+			kfree(data);
 			return err;
+		}
 
-		return qseecom_ioctl(file, convert_cmd(cmd),
+		ret = qseecom_ioctl(file, convert_cmd(cmd),
 						(unsigned long)data);
+		kfree(data);
+		return ret;
 	}
 	break;
 	case QSEECOM_IOCTL_LOAD_APP_REQ_32BIT: {
@@ -611,12 +615,15 @@ long qseecom_ioctl_32bit(struct file *file,
 		if (data == NULL)
 			return -EFAULT;
 		err = get_qseecom_load_img_req_32bit(data32, data);
-		if (err)
+		if (err) {
+			kfree(data);
 			return err;
+		}
 
 		ret = qseecom_ioctl(file, convert_cmd(cmd),
 						(unsigned long)data);
 		err = put_qseecom_load_img_req_32bit(data32, data);
+		kfree(data);
 		return ret ? ret : err;
 	}
 	break;
@@ -631,11 +638,15 @@ long qseecom_ioctl_32bit(struct file *file,
 			return -EFAULT;
 
 		err = get_qseecom_send_cmd_req_32bit(data32, data);
-		if (err)
+		if (err) {
+			kfree(data);
 			return err;
+		}
 
-		return qseecom_ioctl(file, convert_cmd(cmd),
+		ret = qseecom_ioctl(file, convert_cmd(cmd),
 						(unsigned long)data);
+		kfree(data);
+		return ret;
 	}
 	break;
 	case QSEECOM_IOCTL_SEND_MODFD_CMD_REQ_32BIT:
@@ -650,11 +661,15 @@ long qseecom_ioctl_32bit(struct file *file,
 			return -EFAULT;
 
 		err = get_qseecom_send_modfd_cmd_req_32bit(data32, data);
-		if (err)
+		if (err) {
+			kfree(data);
 			return err;
+		}
 
-		return qseecom_ioctl(file, convert_cmd(cmd),
+		ret = qseecom_ioctl(file, convert_cmd(cmd),
 						(unsigned long)data);
+		kfree(data);
+		return ret;
 	}
 	break;
 	case QSEECOM_IOCTL_SET_MEM_PARAM_REQ_32BIT: {
@@ -668,11 +683,15 @@ long qseecom_ioctl_32bit(struct file *file,
 			return -EFAULT;
 
 		err = get_qseecom_set_sb_mem_param_req_32bit(data32, data);
-		if (err)
+		if (err) {
+			kfree(data);
 			return err;
+		}
 
-		return qseecom_ioctl(file, convert_cmd(cmd),
+		ret = qseecom_ioctl(file, convert_cmd(cmd),
 						(unsigned long)data);
+		kfree(data);
+		return ret;
 	}
 	break;
 	case QSEECOM_IOCTL_GET_QSEOS_VERSION_REQ_32BIT: {
@@ -686,13 +705,15 @@ long qseecom_ioctl_32bit(struct file *file,
 			return -EFAULT;
 
 		err = get_qseecom_qseos_version_req_32bit(data32, data);
-		if (err)
+		if (err) {
+			kfree(data);
 			return err;
+		}
 
 		ret = qseecom_ioctl(file, convert_cmd(cmd),
 						(unsigned long)data);
 		err = put_qseecom_qseos_version_req_32bit(data32, data);
-
+		kfree(data);
 		return ret ? ret : err;
 	}
 	break;
@@ -706,10 +727,14 @@ long qseecom_ioctl_32bit(struct file *file,
 		if (data == NULL)
 			return -EFAULT;
 		err = get_int_32bit(data32, data);
-		if (err)
+		if (err) {
+			kfree(data);
 			return err;
-		return qseecom_ioctl(file, convert_cmd(cmd),
+		}
+		ret = qseecom_ioctl(file, convert_cmd(cmd),
 						(unsigned long)data);
+		kfree(data);
+		return ret;
 	}
 	break;
 	case QSEECOM_IOCTL_LOAD_EXTERNAL_ELF_REQ_32BIT: {
@@ -723,11 +748,15 @@ long qseecom_ioctl_32bit(struct file *file,
 			return -EFAULT;
 
 		err = get_qseecom_load_img_req_32bit(data32, data);
-		if (err)
+		if (err) {
+			kfree(data);
 			return err;
+		}
 
-		return qseecom_ioctl(file, convert_cmd(cmd),
+		ret = qseecom_ioctl(file, convert_cmd(cmd),
 						(unsigned long)data);
+		kfree(data);
+		return ret;
 	}
 	break;
 	case QSEECOM_IOCTL_APP_LOADED_QUERY_REQ_32BIT: {
@@ -741,12 +770,15 @@ long qseecom_ioctl_32bit(struct file *file,
 			return -EFAULT;
 
 		err = get_qseecom_qseos_app_load_query_32bit(data32, data);
-		if (err)
+		if (err) {
+			kfree(data);
 			return err;
+		}
 
 		ret = qseecom_ioctl(file, convert_cmd(cmd),
 					(unsigned long)data);
 		err = put_qseecom_qseos_app_load_query_32bit(data32, data);
+		kfree(data);
 		return ret ? ret : err;
 	}
 	break;
@@ -761,11 +793,15 @@ long qseecom_ioctl_32bit(struct file *file,
 			return -EFAULT;
 
 		err = get_qseecom_send_svc_cmd_req_32bit(data32, data);
-		if (err)
+		if (err) {
+			kfree(data);
 			return err;
+		}
 
-		return qseecom_ioctl(file, convert_cmd(cmd),
+		ret = qseecom_ioctl(file, convert_cmd(cmd),
 						(unsigned long)data);
+		kfree(data);
+		return ret;
 	}
 	break;
 	case QSEECOM_IOCTL_CREATE_KEY_REQ_32BIT: {
@@ -779,11 +815,15 @@ long qseecom_ioctl_32bit(struct file *file,
 			return -EFAULT;
 
 		err = get_qseecom_create_key_req_32bit(data32, data);
-		if (err)
+		if (err) {
+			kfree(data);
 			return err;
+		}
 
-		return qseecom_ioctl(file, convert_cmd(cmd),
+		ret = qseecom_ioctl(file, convert_cmd(cmd),
 						(unsigned long)data);
+		kfree(data);
+		return ret;
 	}
 	break;
 	case QSEECOM_IOCTL_WIPE_KEY_REQ_32BIT: {
@@ -797,11 +837,15 @@ long qseecom_ioctl_32bit(struct file *file,
 			return -EFAULT;
 
 		err = get_qseecom_wipe_key_req_32bit(data32, data);
-		if (err)
+		if (err) {
+			kfree(data);
 			return err;
+		}
 
-		return qseecom_ioctl(file, convert_cmd(cmd),
+		ret = qseecom_ioctl(file, convert_cmd(cmd),
 						(unsigned long)data);
+		kfree(data);
+		return ret;
 	}
 	break;
 	case QSEECOM_IOCTL_UPDATE_KEY_USER_INFO_REQ_32BIT: {
@@ -815,11 +859,15 @@ long qseecom_ioctl_32bit(struct file *file,
 			return -EFAULT;
 
 		err = get_qseecom_update_key_userinfo_req_32bit(data32, data);
-		if (err)
+		if (err) {
+			kfree(data);
 			return err;
+		}
 
-		return qseecom_ioctl(file, convert_cmd(cmd),
+		ret = qseecom_ioctl(file, convert_cmd(cmd),
 						(unsigned long)data);
+		kfree(data);
+		return ret;
 	}
 	break;
 	case QSEECOM_IOCTL_SAVE_PARTITION_HASH_REQ_32BIT: {
@@ -833,11 +881,15 @@ long qseecom_ioctl_32bit(struct file *file,
 			return -EFAULT;
 
 		err = get_qseecom_save_partition_hash_req_32bit(data32, data);
-		if (err)
+		if (err) {
+			kfree(data);
 			return err;
+		}
 
-		return qseecom_ioctl(file, convert_cmd(cmd),
+		ret = qseecom_ioctl(file, convert_cmd(cmd),
 						(unsigned long)data);
+		kfree(data);
+		return ret;
 	}
 	break;
 	case QSEECOM_IOCTL_IS_ES_ACTIVATED_REQ_32BIT: {
@@ -851,12 +903,15 @@ long qseecom_ioctl_32bit(struct file *file,
 			return -EFAULT;
 
 		err = get_qseecom_is_es_activated_req_32bit(data32, data);
-		if (err)
+		if (err) {
+			kfree(data);
 			return err;
+		}
 
 		ret = qseecom_ioctl(file, convert_cmd(cmd),
 						(unsigned long)data);
 		err = put_qseecom_is_es_activated_req_32bit(data32, data);
+		kfree(data);
 		return ret ? ret : err;
 	}
 	break;
@@ -871,11 +926,15 @@ long qseecom_ioctl_32bit(struct file *file,
 			return -EFAULT;
 
 		err = get_qseecom_mdtp_cipher_dip_req_32bit(data32, data);
-		if (err)
+		if (err) {
+			kfree(data);
 			return err;
+		}
 
-		return qseecom_ioctl(file, convert_cmd(cmd),
+		ret= qseecom_ioctl(file, convert_cmd(cmd),
 						(unsigned long)data);
+		kfree(data);
+		return ret;
 	}
 	break;
 	case QSEECOM_IOCTL_SEND_MODFD_RESP_32BIT:
@@ -890,11 +949,15 @@ long qseecom_ioctl_32bit(struct file *file,
 			return -EFAULT;
 
 		err = get_qseecom_send_modfd_listener_resp_32bit(data32, data);
-		if (err)
+		if (err) {
+			kfree(data);
 			return err;
+		}
 
-		return qseecom_ioctl(file, convert_cmd(cmd),
+		ret = qseecom_ioctl(file, convert_cmd(cmd),
 						(unsigned long)data);
+		kfree(data);
+		return ret;
 	}
 	break;
 	case QSEECOM_QTEEC_IOCTL_CLOSE_SESSION_REQ_32BIT: {
@@ -908,11 +971,15 @@ long qseecom_ioctl_32bit(struct file *file,
 			return -EFAULT;
 
 		err = get_qseecom_qteec_req_32bit(data32, data);
-		if (err)
+		if (err) {
+			kfree(data);
 			return err;
+		}
 
-		return qseecom_ioctl(file, convert_cmd(cmd),
+		ret = qseecom_ioctl(file, convert_cmd(cmd),
 						(unsigned long)data);
+		kfree(data);
+		return ret;
 	}
 	break;
 	case QSEECOM_QTEEC_IOCTL_OPEN_SESSION_REQ_32BIT:
@@ -928,11 +995,15 @@ long qseecom_ioctl_32bit(struct file *file,
 			return -EFAULT;
 
 		err = get_qseecom_qteec_modfd_req_32bit(data32, data);
-		if (err)
+		if (err) {
+			kfree(data);
 			return err;
+		}
 
-		return qseecom_ioctl(file, convert_cmd(cmd),
+		ret = qseecom_ioctl(file, convert_cmd(cmd),
 						(unsigned long)data);
+		kfree(data);
+		return ret;
 	}
 	break;
 	default:

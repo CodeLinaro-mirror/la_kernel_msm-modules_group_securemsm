@@ -3,6 +3,7 @@
  * QTI CE device driver.
  *
  * Copyright (c) 2010-2021, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  */
 
 #include <linux/mman.h>
@@ -31,7 +32,9 @@
 #include "qcedevi.h"
 #include "qce.h"
 #include "qcedev_smmu.h"
+#if IS_ENABLED(CONFIG_COMPAT)
 #include "compat_qcedev.h"
+#endif
 
 #include <linux/compat.h>
 
@@ -86,6 +89,27 @@ static const struct of_device_id qcedev_match[] = {
 };
 
 MODULE_DEVICE_TABLE(of, qcedev_match);
+
+#define K_COPY_FROM_USER(err, dst, src, size) \
+	do {\
+		if (!(is_compat_task()))\
+			err = copy_from_user((dst),\
+			(void const __user *)(src),\
+			(size));\
+		else\
+			memmove((dst), (void *)(src), (size));\
+			err = 0;\
+	} while (0)
+
+#define K_COPY_TO_USER(err, dst, src, size) \
+	do {\
+		if(!(is_compat_task()))\
+			err = copy_to_user((void __user *)(dst),\
+			(src), (size));\
+		else\
+			memmove((void *)(dst), (src), (size));\
+			err = 0;\
+	} while (0)
 
 static int qcedev_control_clocks(struct qcedev_control *podev, bool enable)
 {
@@ -229,9 +253,10 @@ static int start_sha_req(struct qcedev_control *podev,
 
 static const struct file_operations qcedev_fops = {
 	.owner = THIS_MODULE,
-	.unlocked_ioctl = qcedev_ioctl,
 #ifdef CONFIG_COMPAT
 	.compat_ioctl = compat_qcedev_ioctl,
+#else
+	.unlocked_ioctl = qcedev_ioctl,
 #endif
 	.open = qcedev_open,
 	.release = qcedev_release,
@@ -332,8 +357,9 @@ static void req_done(unsigned long data)
 	areq = podev->active_command;
 	podev->active_command = NULL;
 
-	if (areq && !areq->timed_out) {
-		complete(&areq->complete);
+	if (areq) {
+		if (!areq->timed_out)
+			complete(&areq->complete);
 		areq->state = QCEDEV_REQ_DONE;
 	}
 
@@ -835,7 +861,7 @@ static int submit_req(struct qcedev_async_req *qcedev_areq,
 			pr_err("%s: error during manage timeout", __func__);
 
 		spin_unlock_irqrestore(&podev->lock, flags);
-		tasklet_schedule(&podev->done_tasklet);
+		req_done((unsigned long) podev);
 		if (qcedev_areq->offload_cipher_op_req.err !=
 						QCEDEV_OFFLOAD_NO_ERROR)
 			return 0;
@@ -878,7 +904,6 @@ static int qcedev_sha_init(struct qcedev_async_req *areq,
 				struct qcedev_handle *handle)
 {
 	struct qcedev_sha_ctxt *sha_ctxt = &handle->sha_ctxt;
-
 	memset(sha_ctxt, 0, sizeof(struct qcedev_sha_ctxt));
 	sha_ctxt->first_blk = 1;
 
@@ -2171,9 +2196,9 @@ long qcedev_ioctl(struct file *file,
 	switch (cmd) {
 	case QCEDEV_IOCTL_ENC_REQ:
 	case QCEDEV_IOCTL_DEC_REQ:
-		if (copy_from_user(&qcedev_areq->cipher_op_req,
-				(void __user *)arg,
-				sizeof(struct qcedev_cipher_op_req))) {
+		K_COPY_FROM_USER(err, &qcedev_areq->cipher_op_req,
+				arg, sizeof(struct qcedev_cipher_op_req));
+		if (err) {
 			err = -EFAULT;
 			goto exit_free_qcedev_areq;
 		}
@@ -2188,18 +2213,19 @@ long qcedev_ioctl(struct file *file,
 		err = qcedev_vbuf_ablk_cipher(qcedev_areq, handle);
 		if (err)
 			goto exit_free_qcedev_areq;
-		if (copy_to_user((void __user *)arg,
-					&qcedev_areq->cipher_op_req,
-					sizeof(struct qcedev_cipher_op_req))) {
+		K_COPY_TO_USER(err, arg,
+				&qcedev_areq->cipher_op_req,
+				sizeof(struct qcedev_cipher_op_req));
+		if (err) {
 			err = -EFAULT;
 			goto exit_free_qcedev_areq;
 		}
 		break;
 
 	case QCEDEV_IOCTL_OFFLOAD_OP_REQ:
-		if (copy_from_user(&qcedev_areq->offload_cipher_op_req,
-				(void __user *)arg,
-				sizeof(struct qcedev_offload_cipher_op_req))) {
+		K_COPY_FROM_USER(err, &qcedev_areq->offload_cipher_op_req,
+				arg, sizeof(struct qcedev_offload_cipher_op_req));
+		if (err) {
 			err = -EFAULT;
 			goto exit_free_qcedev_areq;
 		}
@@ -2214,9 +2240,10 @@ long qcedev_ioctl(struct file *file,
 		if (err)
 			goto exit_free_qcedev_areq;
 
-		if (copy_to_user((void __user *)arg,
+		K_COPY_TO_USER(err, arg,
 				&qcedev_areq->offload_cipher_op_req,
-				sizeof(struct qcedev_offload_cipher_op_req))) {
+				sizeof(struct qcedev_offload_cipher_op_req));
+		if (err) {
 			err = -EFAULT;
 			goto exit_free_qcedev_areq;
 		}
@@ -2225,10 +2252,9 @@ long qcedev_ioctl(struct file *file,
 	case QCEDEV_IOCTL_SHA_INIT_REQ:
 		{
 		struct scatterlist sg_src;
-
-		if (copy_from_user(&qcedev_areq->sha_op_req,
-					(void __user *)arg,
-					sizeof(struct qcedev_sha_op_req))) {
+		K_COPY_FROM_USER(err, &qcedev_areq->sha_op_req,
+				arg, sizeof(struct qcedev_sha_op_req));
+		if (err) {
 			err = -EFAULT;
 			goto exit_free_qcedev_areq;
 		}
@@ -2245,8 +2271,9 @@ long qcedev_ioctl(struct file *file,
 			goto exit_free_qcedev_areq;
 		}
 		mutex_unlock(&hash_access_lock);
-		if (copy_to_user((void __user *)arg, &qcedev_areq->sha_op_req,
-					sizeof(struct qcedev_sha_op_req))) {
+		K_COPY_TO_USER(err, arg, &qcedev_areq->sha_op_req,
+					sizeof(struct qcedev_sha_op_req));
+		if (err) {
 			err = -EFAULT;
 			goto exit_free_qcedev_areq;
 		}
@@ -2262,10 +2289,9 @@ long qcedev_ioctl(struct file *file,
 	case QCEDEV_IOCTL_SHA_UPDATE_REQ:
 		{
 		struct scatterlist sg_src;
-
-		if (copy_from_user(&qcedev_areq->sha_op_req,
-					(void __user *)arg,
-					sizeof(struct qcedev_sha_op_req))) {
+		K_COPY_FROM_USER(err, &qcedev_areq->sha_op_req,
+				arg, sizeof(struct qcedev_sha_op_req));
+		if (err) {
 			err = -EFAULT;
 			goto exit_free_qcedev_areq;
 		}
@@ -2308,8 +2334,9 @@ long qcedev_ioctl(struct file *file,
 				&handle->sha_ctxt.digest[0],
 				handle->sha_ctxt.diglen);
 		mutex_unlock(&hash_access_lock);
-		if (copy_to_user((void __user *)arg, &qcedev_areq->sha_op_req,
-					sizeof(struct qcedev_sha_op_req))) {
+		K_COPY_TO_USER(err, arg, &qcedev_areq->sha_op_req,
+					sizeof(struct qcedev_sha_op_req));
+		if (err) {
 			err = -EFAULT;
 			goto exit_free_qcedev_areq;
 		}
@@ -2323,9 +2350,9 @@ long qcedev_ioctl(struct file *file,
 			err = -EINVAL;
 			goto exit_free_qcedev_areq;
 		}
-		if (copy_from_user(&qcedev_areq->sha_op_req,
-					(void __user *)arg,
-					sizeof(struct qcedev_sha_op_req))) {
+		K_COPY_FROM_USER(err, &qcedev_areq->sha_op_req,
+				arg, sizeof(struct qcedev_sha_op_req));
+		if (err) {
 			err = -EFAULT;
 			goto exit_free_qcedev_areq;
 		}
@@ -2353,8 +2380,9 @@ long qcedev_ioctl(struct file *file,
 				&handle->sha_ctxt.digest[0],
 				handle->sha_ctxt.diglen);
 		mutex_unlock(&hash_access_lock);
-		if (copy_to_user((void __user *)arg, &qcedev_areq->sha_op_req,
-					sizeof(struct qcedev_sha_op_req))) {
+		K_COPY_TO_USER(err, arg, &qcedev_areq->sha_op_req,
+					sizeof(struct qcedev_sha_op_req));
+		if(err) {
 			err = -EFAULT;
 			goto exit_free_qcedev_areq;
 		}
@@ -2364,10 +2392,9 @@ long qcedev_ioctl(struct file *file,
 	case QCEDEV_IOCTL_GET_SHA_REQ:
 		{
 		struct scatterlist sg_src;
-
-		if (copy_from_user(&qcedev_areq->sha_op_req,
-					(void __user *)arg,
-					sizeof(struct qcedev_sha_op_req))) {
+		K_COPY_FROM_USER(err, &qcedev_areq->sha_op_req,
+				arg, sizeof(struct qcedev_sha_op_req));
+		if (err) {
 			err = -EFAULT;
 			goto exit_free_qcedev_areq;
 		}
@@ -2401,8 +2428,9 @@ long qcedev_ioctl(struct file *file,
 				&handle->sha_ctxt.digest[0],
 				handle->sha_ctxt.diglen);
 		mutex_unlock(&hash_access_lock);
-		if (copy_to_user((void __user *)arg, &qcedev_areq->sha_op_req,
-					sizeof(struct qcedev_sha_op_req))) {
+		K_COPY_TO_USER(err, arg, &qcedev_areq->sha_op_req,
+					sizeof(struct qcedev_sha_op_req));
+		if (err) {
 			err = -EFAULT;
 			goto exit_free_qcedev_areq;
 		}
@@ -2415,15 +2443,16 @@ long qcedev_ioctl(struct file *file,
 			struct qcedev_map_buf_req map_buf = { {0} };
 			int i = 0;
 
-			if (copy_from_user(&map_buf,
-					(void __user *)arg, sizeof(map_buf))) {
+			K_COPY_FROM_USER(err, &map_buf,
+					arg, sizeof(map_buf));
+			if (err) {
 				err = -EFAULT;
 				goto exit_free_qcedev_areq;
 			}
 
 			if (map_buf.num_fds > ARRAY_SIZE(map_buf.fd)) {
 				pr_err("%s: err: num_fds = %d exceeds max value\n",
-							__func__, map_buf.num_fds);
+										__func__, map_buf.num_fds);
 				err = -EINVAL;
 				goto exit_free_qcedev_areq;
 			}
@@ -2445,8 +2474,9 @@ long qcedev_ioctl(struct file *file,
 					__func__, vaddr, map_buf.fd[i]);
 			}
 
-			if (copy_to_user((void __user *)arg, &map_buf,
-					sizeof(map_buf))) {
+			K_COPY_TO_USER(err, arg, &map_buf,
+					sizeof(map_buf));
+			if (err) {
 				err = -EFAULT;
 				goto exit_free_qcedev_areq;
 			}
@@ -2458,8 +2488,9 @@ long qcedev_ioctl(struct file *file,
 			struct qcedev_unmap_buf_req unmap_buf = { { 0 } };
 			int i = 0;
 
-			if (copy_from_user(&unmap_buf,
-				(void __user *)arg, sizeof(unmap_buf))) {
+			K_COPY_FROM_USER(err, &unmap_buf,
+					arg, sizeof(unmap_buf));
+			if (err) {
 				err = -EFAULT;
 				goto exit_free_qcedev_areq;
 			}

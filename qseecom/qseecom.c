@@ -3,7 +3,7 @@
  * QTI Secure Execution Environment Communicator (QSEECOM) driver
  *
  * Copyright (c) 2012-2021, The Linux Foundation. All rights reserved.
- * Copyright (c) 2022 Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) 2022-2023 Qualcomm Innovation Center, Inc. All rights reserved.
  */
 
 #define pr_fmt(fmt) "QSEECOM: %s: " fmt, __func__
@@ -120,7 +120,7 @@
 
 #define K_COPY_FROM_USER(err, dst, src, size) \
 	do {\
-		if (!(CONFIG_COMPAT))\
+		if (!(is_compat_task()))\
 			err = copy_from_user((dst),\
 			(void const __user *)(src),\
 			(size));\
@@ -130,7 +130,7 @@
 
 #define K_COPY_TO_USER(err, dst, src, size) \
 	do {\
-		if(!(CONFIG_COMPAT))\
+		if(!(is_compat_task()))\
 			err = copy_to_user((void __user *)(dst),\
 			(src), (size));\
 		else\
@@ -8331,8 +8331,8 @@ long qseecom_ioctl(struct file *file,
 	case QSEECOM_IOCTL_SET_ICE_INFO: {
 		struct qseecom_ice_data_t ice_data;
 
-		K_COPY_FROM_USER(ret, &ice_data, argp, sizeof(ice_data));
-		if(ret) {
+		ret = copy_from_user(&ice_data, argp, sizeof(ice_data));
+		if (ret) {
 			pr_err("copy_from_user failed\n");
 			return -EFAULT;
 		}
