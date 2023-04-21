@@ -2195,7 +2195,7 @@ long qcedev_ioctl(struct file *file,
 
 	switch (cmd) {
 	case QCEDEV_IOCTL_ENC_REQ:
-	case QCEDEV_IOCTL_DEC_REQ:
+	case QCEDEV_IOCTL_DEC_REQ: {
 		K_COPY_FROM_USER(err, &qcedev_areq->cipher_op_req,
 				arg, sizeof(struct qcedev_cipher_op_req));
 		if (err) {
@@ -2221,8 +2221,8 @@ long qcedev_ioctl(struct file *file,
 			goto exit_free_qcedev_areq;
 		}
 		break;
-
-	case QCEDEV_IOCTL_OFFLOAD_OP_REQ:
+	}
+	case QCEDEV_IOCTL_OFFLOAD_OP_REQ: {
 		K_COPY_FROM_USER(err, &qcedev_areq->offload_cipher_op_req,
 				arg, sizeof(struct qcedev_offload_cipher_op_req));
 		if (err) {
@@ -2248,9 +2248,8 @@ long qcedev_ioctl(struct file *file,
 			goto exit_free_qcedev_areq;
 		}
 		break;
-
-	case QCEDEV_IOCTL_SHA_INIT_REQ:
-		{
+	}
+	case QCEDEV_IOCTL_SHA_INIT_REQ: {
 		struct scatterlist sg_src;
 		K_COPY_FROM_USER(err, &qcedev_areq->sha_op_req,
 				arg, sizeof(struct qcedev_sha_op_req));
@@ -2278,16 +2277,16 @@ long qcedev_ioctl(struct file *file,
 			goto exit_free_qcedev_areq;
 		}
 		handle->sha_ctxt.init_done = true;
-		}
 		break;
-	case QCEDEV_IOCTL_GET_CMAC_REQ:
+	}
+	case QCEDEV_IOCTL_GET_CMAC_REQ: {
 		if (!podev->ce_support.cmac) {
 			err = -ENOTTY;
 			goto exit_free_qcedev_areq;
 		}
+	}
 		/* Fall-through */
-	case QCEDEV_IOCTL_SHA_UPDATE_REQ:
-		{
+	case QCEDEV_IOCTL_SHA_UPDATE_REQ: {
 		struct scatterlist sg_src;
 		K_COPY_FROM_USER(err, &qcedev_areq->sha_op_req,
 				arg, sizeof(struct qcedev_sha_op_req));
@@ -2340,11 +2339,9 @@ long qcedev_ioctl(struct file *file,
 			err = -EFAULT;
 			goto exit_free_qcedev_areq;
 		}
-		}
 		break;
-
-	case QCEDEV_IOCTL_SHA_FINAL_REQ:
-
+	}
+	case QCEDEV_IOCTL_SHA_FINAL_REQ: {
 		if (!handle->sha_ctxt.init_done) {
 			pr_err("%s Init was not called\n", __func__);
 			err = -EINVAL;
@@ -2388,9 +2385,8 @@ long qcedev_ioctl(struct file *file,
 		}
 		handle->sha_ctxt.init_done = false;
 		break;
-
-	case QCEDEV_IOCTL_GET_SHA_REQ:
-		{
+	}
+	case QCEDEV_IOCTL_GET_SHA_REQ: {
 		struct scatterlist sg_src;
 		K_COPY_FROM_USER(err, &qcedev_areq->sha_op_req,
 				arg, sizeof(struct qcedev_sha_op_req));
@@ -2434,86 +2430,82 @@ long qcedev_ioctl(struct file *file,
 			err = -EFAULT;
 			goto exit_free_qcedev_areq;
 		}
+		break;
+	}
+	case QCEDEV_IOCTL_MAP_BUF_REQ: {
+		unsigned long long vaddr = 0;
+		struct qcedev_map_buf_req map_buf = { {0} };
+		int i = 0;
+
+		K_COPY_FROM_USER(err, &map_buf,
+				arg, sizeof(map_buf));
+		if (err) {
+			err = -EFAULT;
+			goto exit_free_qcedev_areq;
+		}
+
+		if (map_buf.num_fds > ARRAY_SIZE(map_buf.fd)) {
+			pr_err("%s: err: num_fds = %d exceeds max value\n",
+						__func__, map_buf.num_fds);
+			err = -EINVAL;
+			goto exit_free_qcedev_areq;
+		}
+
+		for (i = 0; i < map_buf.num_fds; i++) {
+			err = qcedev_check_and_map_buffer(handle,
+					map_buf.fd[i],
+					map_buf.fd_offset[i],
+					map_buf.fd_size[i],
+					&vaddr);
+			if (err) {
+				pr_err(
+					"%s: err: failed to map fd(%d) - %d\n",
+					__func__, map_buf.fd[i], err);
+				goto exit_free_qcedev_areq;
+			}
+			map_buf.buf_vaddr[i] = vaddr;
+			pr_info("%s: info: vaddr = %llx\n, fd = %d",
+				__func__, vaddr, map_buf.fd[i]);
+		}
+
+                K_COPY_TO_USER(err, arg, &map_buf,
+                                sizeof(map_buf));
+		if (err) {
+			err = -EFAULT;
+			goto exit_free_qcedev_areq;
 		}
 		break;
+	}
+	case QCEDEV_IOCTL_UNMAP_BUF_REQ: {
+		struct qcedev_unmap_buf_req unmap_buf = { { 0 } };
+		int i = 0;
 
-	case QCEDEV_IOCTL_MAP_BUF_REQ:
-		{
-			unsigned long long vaddr = 0;
-			struct qcedev_map_buf_req map_buf = { {0} };
-			int i = 0;
-
-			K_COPY_FROM_USER(err, &map_buf,
-					arg, sizeof(map_buf));
-			if (err) {
-				err = -EFAULT;
-				goto exit_free_qcedev_areq;
-			}
-
-			if (map_buf.num_fds > ARRAY_SIZE(map_buf.fd)) {
-				pr_err("%s: err: num_fds = %d exceeds max value\n",
-										__func__, map_buf.num_fds);
-				err = -EINVAL;
-				goto exit_free_qcedev_areq;
-			}
-
-			for (i = 0; i < map_buf.num_fds; i++) {
-				err = qcedev_check_and_map_buffer(handle,
-						map_buf.fd[i],
-						map_buf.fd_offset[i],
-						map_buf.fd_size[i],
-						&vaddr);
-				if (err) {
-					pr_err(
-						"%s: err: failed to map fd(%d) - %d\n",
-						__func__, map_buf.fd[i], err);
-					goto exit_free_qcedev_areq;
-				}
-				map_buf.buf_vaddr[i] = vaddr;
-				pr_info("%s: info: vaddr = %llx\n, fd = %d",
-					__func__, vaddr, map_buf.fd[i]);
-			}
-
-			K_COPY_TO_USER(err, arg, &map_buf,
-					sizeof(map_buf));
-			if (err) {
-				err = -EFAULT;
-				goto exit_free_qcedev_areq;
-			}
-			break;
+		K_COPY_FROM_USER(err, &unmap_buf,
+				arg, sizeof(unmap_buf));
+		if (err) {
+			err = -EFAULT;
+			goto exit_free_qcedev_areq;
+		}
+		if (unmap_buf.num_fds > ARRAY_SIZE(unmap_buf.fd)) {
+			pr_err("%s: err: num_fds = %d exceeds max value\n",
+						__func__, unmap_buf.num_fds);
+			err = -EINVAL;
+			goto exit_free_qcedev_areq;
 		}
 
-	case QCEDEV_IOCTL_UNMAP_BUF_REQ:
-		{
-			struct qcedev_unmap_buf_req unmap_buf = { { 0 } };
-			int i = 0;
-
-			K_COPY_FROM_USER(err, &unmap_buf,
-					arg, sizeof(unmap_buf));
+		for (i = 0; i < unmap_buf.num_fds; i++) {
+			err = qcedev_check_and_unmap_buffer(handle,
+					unmap_buf.fd[i]);
 			if (err) {
-				err = -EFAULT;
+				pr_err(
+					"%s: err: failed to unmap fd(%d) - %d\n",
+					 __func__,
+					unmap_buf.fd[i], err);
 				goto exit_free_qcedev_areq;
 			}
-			if (unmap_buf.num_fds > ARRAY_SIZE(unmap_buf.fd)) {
-				pr_err("%s: err: num_fds = %d exceeds max value\n",
-							__func__, unmap_buf.num_fds);
-				err = -EINVAL;
-				goto exit_free_qcedev_areq;
-			}
-
-			for (i = 0; i < unmap_buf.num_fds; i++) {
-				err = qcedev_check_and_unmap_buffer(handle,
-						unmap_buf.fd[i]);
-				if (err) {
-					pr_err(
-						"%s: err: failed to unmap fd(%d) - %d\n",
-						 __func__,
-						unmap_buf.fd[i], err);
-					goto exit_free_qcedev_areq;
-				}
-			}
-			break;
 		}
+		break;
+	}
 
 	default:
 		err = -ENOTTY;
