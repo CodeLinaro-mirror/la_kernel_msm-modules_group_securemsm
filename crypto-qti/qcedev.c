@@ -251,17 +251,6 @@ static int start_offload_cipher_req(struct qcedev_control *podev,
 static int start_sha_req(struct qcedev_control *podev,
 			 int *current_req_info);
 
-static const struct file_operations qcedev_fops = {
-	.owner = THIS_MODULE,
-#ifdef CONFIG_COMPAT
-	.compat_ioctl = compat_qcedev_ioctl,
-#else
-	.unlocked_ioctl = qcedev_ioctl,
-#endif
-	.open = qcedev_open,
-	.release = qcedev_release,
-};
-
 static struct qcedev_control qce_dev[] = {
 	{
 		.magic = QCEDEV_MAGIC,
@@ -904,6 +893,7 @@ static int qcedev_sha_init(struct qcedev_async_req *areq,
 				struct qcedev_handle *handle)
 {
 	struct qcedev_sha_ctxt *sha_ctxt = &handle->sha_ctxt;
+
 	memset(sha_ctxt, 0, sizeof(struct qcedev_sha_ctxt));
 	sha_ctxt->first_blk = 1;
 
@@ -2468,8 +2458,8 @@ long qcedev_ioctl(struct file *file,
 				__func__, vaddr, map_buf.fd[i]);
 		}
 
-                K_COPY_TO_USER(err, arg, &map_buf,
-                                sizeof(map_buf));
+		K_COPY_TO_USER(err, arg, &map_buf,
+				sizeof(map_buf));
 		if (err) {
 			err = -EFAULT;
 			goto exit_free_qcedev_areq;
@@ -2516,6 +2506,16 @@ exit_free_qcedev_areq:
 	kfree(qcedev_areq);
 	return err;
 }
+
+static const struct file_operations qcedev_fops = {
+	.owner = THIS_MODULE,
+	.unlocked_ioctl = qcedev_ioctl,
+#ifdef CONFIG_COMPAT
+	.compat_ioctl = compat_qcedev_ioctl,
+#endif
+	.open = qcedev_open,
+	.release = qcedev_release,
+};
 
 static int qcedev_probe_device(struct platform_device *pdev)
 {
@@ -2705,8 +2705,11 @@ static int qcedev_remove(struct platform_device *pdev)
 	podev = platform_get_drvdata(pdev);
 	if (!podev)
 		return 0;
+	
+	qcedev_ce_high_bw_req(podev, true);
 	if (podev->qce)
 		qce_close(podev->qce);
+	qcedev_ce_high_bw_req(podev, false);
 
 	if (podev->icc_path)
 		icc_put(podev->icc_path);
