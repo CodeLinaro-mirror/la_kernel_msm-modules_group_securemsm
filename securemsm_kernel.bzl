@@ -79,10 +79,10 @@ def define_target_variant_modules(target, variant, modules, extra_options = [], 
 
         ddk_module(
             name = rule_name,
-            kernel_build = "//msm-kernel:{}".format(kernel_build_variant),
+            kernel_build = "//private/google-modules/soc/msm:msm_kernel_build",
             srcs = module_srcs,
             out = "{}.ko".format(module["name"]),
-            deps = ["//msm-kernel:all_headers"] + [_replace_formatting_codes(target, variant, dep) for dep in module["deps"]],
+            deps = ["//private/msm-google:all_headers"] + [_replace_formatting_codes(target, variant, dep) for dep in module["deps"]],
             hdrs = module["hdrs"],
             local_defines = target_local_defines,
             copts = module["copts"],
@@ -102,7 +102,7 @@ def define_target_variant_modules(target, variant, modules, extra_options = [], 
 
     kernel_modules_install(
         name = "{}_modules_install".format(kernel_build_variant),
-        kernel_build = "//msm-kernel:{}".format(kernel_build_variant),
+        kernel_build = "//private/msm-google:{}".format(kernel_build_variant),
         kernel_modules = module_rules,
     )
 
