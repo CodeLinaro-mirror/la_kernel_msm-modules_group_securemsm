@@ -1,6 +1,7 @@
 load(
     "//build/kernel/kleaf:kernel.bzl",
     "ddk_module",
+    "kernel_module_group",
     "kernel_modules_install",
 )
 load(
@@ -88,6 +89,14 @@ def define_target_variant_modules(target, variant, modules, extra_options = [], 
             copts = module["copts"],
         )
         module_rules.append(rule_name)
+
+    kernel_module_group(
+        name = "{}_modules".format(kernel_build_variant),
+        srcs = module_rules,
+        visibility = [
+            "//private/devices/google:__subpackages__",
+        ],
+    )
 
     copy_to_dist_dir(
         name = "{}_securemsm-kernel_dist".format(kernel_build_variant),
