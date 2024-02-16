@@ -42,12 +42,12 @@ endif #TARGET_USES_GY
 
 LOCAL_PATH := $(call my-dir)
 
-BOARD_OPENSOURCE_DIR ?= vendor/qcom/opensource
-BOARD_COMMON_DIR ?= device/qcom/common
+VENDOR_OPENSOURCE_DIR ?= vendor/qcom/opensource
+VENDOR_COMMON_DIR ?= device/qcom/common
 
-DLKM_DIR := $(TOP)/$(BOARD_COMMON_DIR)/dlkm
+DLKM_DIR := $(TOP)/$(VENDOR_COMMON_DIR)/dlkm
 
-SEC_KERNEL_DIR := $(TOP)/$(BOARD_OPENSOURCE_DIR)/securemsm-kernel
+SEC_KERNEL_DIR := $(TOP)/$(VENDOR_OPENSOURCE_DIR)/securemsm-kernel
 
 LOCAL_EXPORT_KO_INCLUDE_DIRS := $(LOCAL_PATH)/include/ \
                                 $(LOCAL_PATH)/include/uapi
