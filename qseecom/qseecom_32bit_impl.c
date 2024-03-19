@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
  * Copyright (c) 2014-2018, 2020, The Linux Foundation. All rights reserved.
- * Copyright (c) 2022-2023 Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) 2022-2024 Qualcomm Innovation Center, Inc. All rights reserved.
  */
 
 #include <linux/debugfs.h>
 #include <linux/uaccess.h>
-#include <linux/qseecom.h>
+#include <linux/qseecom_api.h>
 #include <linux/compat.h>
 #include <linux/mman.h>
 #include <linux/module.h>
@@ -413,17 +413,6 @@ static int get_qseecom_qteec_modfd_req_32bit(
 	return err;
 }
 
-static int get_int_32bit(compat_int_t __user *data32,
-		int *data)
-{
-	compat_int_t x;
-	int err;
-
-	err = get_user(x, data32);
-	memcpy(&data, &x, sizeof(x));
-	return err;
-}
-
 static int put_qseecom_load_img_req_32bit(
 		struct qseecom_load_img_req_32bit __user *data32,
 		struct qseecom_load_img_req *data)
@@ -515,14 +504,8 @@ static unsigned int convert_cmd(unsigned int cmd)
 		return QSEECOM_IOCTL_SEND_RESP_REQ;
 	case QSEECOM_IOCTL_UNLOAD_APP_REQ_32BIT:
 		return QSEECOM_IOCTL_UNLOAD_APP_REQ;
-	case QSEECOM_IOCTL_PERF_ENABLE_REQ_32BIT:
-		return QSEECOM_IOCTL_PERF_ENABLE_REQ;
-	case QSEECOM_IOCTL_PERF_DISABLE_REQ_32BIT:
-		return QSEECOM_IOCTL_PERF_DISABLE_REQ;
 	case QSEECOM_IOCTL_UNLOAD_EXTERNAL_ELF_REQ_32BIT:
 		return QSEECOM_IOCTL_UNLOAD_EXTERNAL_ELF_REQ;
-	case QSEECOM_IOCTL_SET_BUS_SCALING_REQ_32BIT:
-		return QSEECOM_IOCTL_SET_BUS_SCALING_REQ;
 	case QSEECOM_IOCTL_SEND_CMD_REQ_32BIT:
 		return QSEECOM_IOCTL_SEND_CMD_REQ;
 	case QSEECOM_IOCTL_SEND_MODFD_CMD_REQ_32BIT:
@@ -580,8 +563,6 @@ long qseecom_ioctl_32bit(struct file *file,
 	case QSEECOM_IOCTL_RECEIVE_REQ_32BIT:
 	case QSEECOM_IOCTL_SEND_RESP_REQ_32BIT:
 	case QSEECOM_IOCTL_UNLOAD_APP_REQ_32BIT:
-	case QSEECOM_IOCTL_PERF_ENABLE_REQ_32BIT:
-	case QSEECOM_IOCTL_PERF_DISABLE_REQ_32BIT:
 	case QSEECOM_IOCTL_UNLOAD_EXTERNAL_ELF_REQ_32BIT: {
 		return qseecom_ioctl(file, convert_cmd(cmd), 0);
 	}
@@ -718,26 +699,6 @@ long qseecom_ioctl_32bit(struct file *file,
 		err = put_qseecom_qseos_version_req_32bit(data32, data);
 		kfree(data);
 		return ret ? ret : err;
-	}
-	break;
-	case QSEECOM_IOCTL_SET_BUS_SCALING_REQ_32BIT: {
-		compat_int_t __user *data32;
-		int *data;
-		int err;
-
-		data32 = compat_ptr(arg);
-		data = kmalloc(sizeof(*data), GFP_KERNEL);
-		if (data == NULL)
-			return -EFAULT;
-		err = get_int_32bit(data32, data);
-		if (err) {
-			kfree(data);
-			return err;
-		}
-		ret = qseecom_ioctl(file, convert_cmd(cmd),
-						(unsigned long)data);
-		kfree(data);
-		return ret;
 	}
 	break;
 	case QSEECOM_IOCTL_LOAD_EXTERNAL_ELF_REQ_32BIT: {
