@@ -17,17 +17,29 @@ else
     LINUXINCLUDE += -include $(SSG_MODULE_ROOT)/config/sec-kernel_defconfig_qseecom_compat.h
 endif
 
+ifeq ($(CONFIG_ARCH_QTI_VM), y)
+    ifneq (, $(filter y, $(CONFIG_ARCH_LEMANS)))
+        include $(SSG_MODULE_ROOT)/config/sec-kernel_defconfig_qrng.conf
+        LINUXINCLUDE += -include $(SSG_MODULE_ROOT)/config/sec-kernel_defconfig_qrng.h
+    endif
+endif
+
 obj-$(CONFIG_QSEECOM) += qseecom_dlkm.o
 qseecom_dlkm-objs := qseecom/qseecom.o
-ifdef CONFIG_COMPAT
-qseecom_dlkm-objs += qseecom/qseecom_32bit_impl.o
-endif
+qseecom_dlkm-$(CONFIG_COMPAT) += qseecom/qseecom_32bit_impl.o
 
 include $(SSG_MODULE_ROOT)/config/sec-kernel_defconfig_smcinvoke.conf
 LINUXINCLUDE += -include $(SSG_MODULE_ROOT)/config/sec-kernel_defconfig_smcinvoke.h
 
 obj-$(CONFIG_QCOM_SMCINVOKE) += smcinvoke_dlkm.o
-smcinvoke_dlkm-objs := smcinvoke/smcinvoke_kernel.o smcinvoke/smcinvoke.o
+ifneq ($(CONFIG_QCOM_SI_CORE), y)
+    smcinvoke_dlkm-objs := smcinvoke/compat/smcinvoke_kernel.o
+    smcinvoke_dlkm-objs += smcinvoke/compat/smcinvoke.o
+else
+    smcinvoke_dlkm-objs := smcinvoke/si_core_xts/qseecom.o
+    smcinvoke_dlkm-objs += smcinvoke/si_core_xts/smci_kernel.o
+    smcinvoke_dlkm-objs += smcinvoke/si_core_xts/smci.o
+endif
 
 obj-$(CONFIG_QTI_TZ_LOG) += tz_log_dlkm.o
 tz_log_dlkm-objs := tz_log/tz_log.o
@@ -60,3 +72,15 @@ ifneq (, $(filter y, $(ARCH_QTI_VM) $(CONFIG_ARCH_PINEAPPLE) $(CONFIG_ARCH_SUN))
     smmu_proxy_dlkm-objs += smmu-proxy/qti-smmu-proxy-tvm.o
     endif
 endif
+
+#Enable QCE Dev Frontend if CONFIG_ARCH_LEMANS is set to y
+#ifeq ($(CONFIG_ARCH_LEMANS), y)
+ifeq ($(CONFIG_QTI_QUIN_GVM), y)
+
+include $(SSG_MODULE_ROOT)/config/sec-kernel_defconfig_qcedev_fe.conf
+LINUXINCLUDE += -include $(SSG_MODULE_ROOT)/config/sec-kernel_defconfig_qcedev_fe.h
+
+obj-$(CONFIG_QCEDEV_FE) += qcedev_fe_dlkm.o
+qcedev_fe_dlkm-objs := qcedev_fe/qcedev_fe.o qcedev_fe/qcedev_smmu.o
+endif #CONFIG_QTI_QUIN_GVM
+#endif #CONFIG_ARCH_LEMANS
